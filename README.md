@@ -55,7 +55,7 @@ COSL Prospector fixture from `../offshore-decision-tools/packages/vessel/test/`.
 curl -X POST localhost:8000/maintenance/vessels -H 'Content-Type: application/json' -d '{
   "name": "COSL Prospector", "vessel_type": "drilling_rig", "hull_form": "semi_submersible",
   "main_dimensions": {"length_overall_m": 104.5, "breadth_m": 65.0},
-  "external_identifiers": [{"scheme": "imo", "value": "9649005"}]
+  "external_identifiers": [{"scheme": "fourinsight", "value": "40d0a888-1bee-4ddd-8339-0d7e309676e4"}]
 }'
 
 # Publish a revision: a VesselRevision without vessel_id, number and published_at.
@@ -71,7 +71,7 @@ curl -X DELETE localhost:8000/maintenance/vessels/<vessel_id>
 
 # Read
 curl localhost:8000/api/v1/vessels
-curl 'localhost:8000/api/v1/vessels?scheme=imo&value=9649005'
+curl 'localhost:8000/api/v1/vessels?scheme=fourinsight&value=40d0a888-1bee-4ddd-8339-0d7e309676e4'
 curl localhost:8000/api/v1/vessels/<vessel_id>
 curl localhost:8000/api/v1/vessels/<vessel_id>/revisions/latest
 curl localhost:8000/api/v1/vessels/<vessel_id>/revisions/1

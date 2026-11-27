@@ -11,6 +11,7 @@ from typing import Any
 from flask import Blueprint, Response, jsonify, redirect
 from offshore_decision_tools.vessel import (
     EnvironmentalLoadCoefficients,
+    IdentifierScheme,
     MeanWaveDriftCoefficients,
     Vessel,
     VesselRevision,
@@ -180,7 +181,10 @@ def _paths() -> dict[str, Any]:
                     {
                         "name": "scheme",
                         "in": "query",
-                        "schema": {"type": "string", "enum": ["imo", "fourinsight"]},
+                        "schema": {
+                            "type": "string",
+                            "enum": [scheme.value for scheme in IdentifierScheme],
+                        },
                     },
                     {"name": "value", "in": "query", "schema": {"type": "string"}},
                 ],

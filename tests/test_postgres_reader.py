@@ -71,7 +71,9 @@ def test_find_vessel_by_fourinsight_id(reader):
 
 
 def test_find_vessel_raises_vessel_not_found(reader):
-    identifier = ExternalIdentifier(scheme=IdentifierScheme.imo, value="0000000")
+    identifier = ExternalIdentifier(
+        scheme=IdentifierScheme.fourinsight, value=str(uuid4())
+    )
     with pytest.raises(VesselNotFound):
         reader.find_vessel(identifier)
 

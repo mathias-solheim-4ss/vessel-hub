@@ -4,7 +4,6 @@ import pytest
 from cosl_prospector import (
     DRIFT_DATASET,
     FOURINSIGHT_ID,
-    IMO_NUMBER,
     WIND_DATASET,
 )
 
@@ -35,25 +34,23 @@ def test_get_vessel(client, vessel_id):
     assert response.json["name"] == "COSL Prospector"
 
 
-@pytest.mark.parametrize(
-    ("scheme", "value"), [("fourinsight", FOURINSIGHT_ID), ("imo", IMO_NUMBER)]
-)
-def test_find_vessel(client, vessel_id, scheme, value):
-    response = client.get(f"/api/v1/vessels?scheme={scheme}&value={value}")
+def test_find_vessel_by_fourinsight_id(client, vessel_id):
+    response = client.get(f"/api/v1/vessels?scheme=fourinsight&value={FOURINSIGHT_ID}")
     assert response.json["vessel_id"] == vessel_id
 
 
 def test_find_vessel_gives_404_for_unknown_identifier(client, vessel_id):
-    response = client.get("/api/v1/vessels?scheme=imo&value=0000000")
+    response = client.get(f"/api/v1/vessels?scheme=fourinsight&value={uuid4()}")
     assert response.status_code == 404
 
 
-def test_find_vessel_rejects_unknown_scheme(client):
-    assert client.get("/api/v1/vessels?scheme=mmsi&value=1").status_code == 422
+@pytest.mark.parametrize("scheme", ["imo", "mmsi"])
+def test_find_vessel_rejects_unknown_scheme(client, scheme):
+    assert client.get(f"/api/v1/vessels?scheme={scheme}&value=1").status_code == 422
 
 
 def test_find_vessel_needs_scheme_and_value(client):
-    assert client.get("/api/v1/vessels?scheme=imo").status_code == 422
+    assert client.get("/api/v1/vessels?scheme=fourinsight").status_code == 422
 
 
 def test_get_unknown_vessel_gives_404(client):
