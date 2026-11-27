@@ -1,0 +1,39 @@
+[project]
+name = "vessel-hub"
+version = "0.1.0"
+description = "Vessel data service: maintenance and read API for published vessel revisions."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic",
+    "flask",
+    "gunicorn",
+    "offshore-decision-tools-object-storage",
+    "offshore-decision-tools-vessel",
+    "psycopg[binary]",
+    "pydantic",
+    "sqlalchemy",
+]
+
+[tool.uv]
+# Same pin as offshore-decision-tools: Azurite does not yet support the API
+# version that azure-storage-blob 12.28.0 sends.
+constraint-dependencies = ["azure-storage-blob<12.28.0"]
+
+# The ODT packages come from the sibling checkout (branch `vessel-modelling`).
+# The Docker image copies them to the same relative path.
+[tool.uv.sources]
+offshore-decision-tools-vessel = { path = "../offshore-decision-tools/packages/vessel", editable = true }
+offshore-decision-tools-object-storage = { path = "../offshore-decision-tools/packages/object_storage", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

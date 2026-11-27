@@ -1,0 +1,8 @@
+.venv
+.git
+**/__pycache__
+**/*.py[oc]
+.pytest_cache
+tests
+docker/postgres-init
+.env

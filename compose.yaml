@@ -1,0 +1,80 @@
+# Local development stack: PostgreSQL, Azurite (Azure Blob emulator), the
+# migration job and the Flask app. Start with `docker compose up --build`.
+name: vessel-hub
+
+x-app: &app
+  image: vessel-hub:dev
+  build:
+    context: .
+    additional_contexts:
+      odt: ../offshore-decision-tools
+    secrets:
+      - azure_artifacts_pat
+  environment:
+    DATABASE_URL: postgresql+psycopg://vessel_hub:vessel_hub@postgres:5432/vessel_hub
+    BLOB_CONNECTION_STRING: >-
+      DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+    BLOB_CONTAINER: vessel-hub
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: vessel_hub
+      POSTGRES_PASSWORD: vessel_hub
+      POSTGRES_DB: vessel_hub
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vessel_hub -d vessel_hub"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck
+    ports:
+      - "${AZURITE_BLOB_PORT:-10000}:10000"
+    volumes:
+      - azurite_data:/data
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    volumes:
+      # New migrations apply without an image rebuild.
+      - ./migrations:/workspace/vessel-hub/migrations
+      - ./src:/workspace/vessel-hub/src
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    # Flask dev server with reload. The image CMD runs gunicorn instead.
+    command: ["flask", "--app", "vessel_hub.app:create_app", "run", "--debug", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      # Live reload of vessel-hub and of the ODT vessel package.
+      - ./src:/workspace/vessel-hub/src
+      - ../offshore-decision-tools/packages/vessel/source:/workspace/offshore-decision-tools/packages/vessel/source
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      azurite:
+        condition: service_started
+
+volumes:
+  postgres_data:
+  azurite_data:
+
+secrets:
+  # PAT with Packaging (read) scope for the 4subsea Azure Artifacts feed. Set it in
+  # the shell or in .env. Used at build time only.
+  azure_artifacts_pat:
+    environment: AZURE_ARTIFACTS_PAT
