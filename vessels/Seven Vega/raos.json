@@ -1,0 +1,76 @@
+[
+  {
+    "_id": "668684430d20a04cfbe0e2ea",
+    "blob_reference": "Seven Vega/Vega_Nov21_LC2",
+    "config_rao": {
+      "clockwise": false,
+      "waves_coming_from": false
+    },
+    "created": "2024-07-04T11:15:15.725534+00:00",
+    "createdBy": "mathias.solheim@4subsea.com",
+    "natural_periods": {
+      "Heave": 8.49,
+      "Pitch": 8.06,
+      "Roll": 14.96
+    },
+    "rao_center": [
+      62.6,
+      0,
+      13.146
+    ],
+    "rao_degrees": true,
+    "rao_label": "Vega_Nov21_LC2",
+    "rao_name": "Vega_Nov21_LC2",
+    "symmetry": true,
+    "vessel_id": "5ebc9801-6042-496f-8479-af39afc86641",
+    "vessel_name": "Seven Vega"
+  },
+  {
+    "_id": "6686847adea65778736581f1",
+    "blob_reference": "Seven Vega/Vega_Nov21_LC3",
+    "config_rao": {
+      "clockwise": false,
+      "waves_coming_from": false
+    },
+    "created": "2024-07-04T11:16:10.221767+00:00",
+    "createdBy": "mathias.solheim@4subsea.com",
+    "natural_periods": {
+      "Heave": 8.49,
+      "Pitch": 8.06,
+      "Roll": 14.96
+    },
+    "rao_center": [
+      61.9,
+      0,
+      12.543
+    ],
+    "rao_degrees": true,
+    "rao_label": "Vega_Nov21_LC3",
+    "rao_name": "Vega_Nov21_LC3",
+    "symmetry": true,
+    "vessel_id": "5ebc9801-6042-496f-8479-af39afc86641",
+    "vessel_name": "Seven Vega"
+  },
+  {
+    "_id": "69ee2dc52bf827b80d2b6605",
+    "blob_reference": "Seven Vega/22-Mid-ART-ShipMo-Hs250",
+    "config_rao": {
+      "clockwise": false,
+      "waves_coming_from": false
+    },
+    "created": "2026-04-26T15:22:45.861102+00:00",
+    "createdBy": "hedda.sjovaag@4subsea.com",
+    "rao_center": [
+      62.627,
+      0,
+      13.11
+    ],
+    "rao_degrees": true,
+    "rao_label": "22-Mid-ART-ShipMo-Hs250g",
+    "rao_name": "22-Mid-ART-ShipMo-Hs250",
+    "symmetry": true,
+    "type": "Vessel",
+    "vessel_id": "5ebc9801-6042-496f-8479-af39afc86641",
+    "vessel_name": "Seven Vega"
+  }
+]

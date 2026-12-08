@@ -20,7 +20,7 @@ dependencies = [
 # version that azure-storage-blob 12.28.0 sends.
 constraint-dependencies = ["azure-storage-blob<12.28.0"]
 
-# The ODT packages come from the sibling checkout (branch `vessel-modelling`).
+# The ODT packages come from the sibling checkout (branch `MO-1664`).
 # The Docker image copies them to the same relative path.
 [tool.uv.sources]
 offshore-decision-tools-vessel = { path = "../offshore-decision-tools/packages/vessel", editable = true }

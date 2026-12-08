@@ -126,7 +126,7 @@ def test_get_coefficients_from_the_revision_dataset(reader):
 
     drift = reader.get_mean_wave_drift_coefficients(dataset)
 
-    assert len(drift.surge) == len(drift.angles_deg)
+    assert len(drift.surge) == len(drift.angles)
 
 
 def test_environmental_coefficients_reject_a_drift_dataset(reader):

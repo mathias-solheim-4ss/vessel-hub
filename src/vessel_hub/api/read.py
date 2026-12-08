@@ -51,3 +51,10 @@ def get_coefficients(dataset_id: UUID):
     else:
         coefficients = reader.get_environmental_load_coefficients(dataset)
     return jsonify(coefficients.model_dump(mode="json"))
+
+
+@blueprint.get("/raos/<uuid:dataset_id>")
+def get_rao(dataset_id: UUID):
+    reader = services().reader
+    rao = reader.get_rao(reader.get_rao_dataset(dataset_id))
+    return jsonify(rao.model_dump(mode="json"))

@@ -19,6 +19,9 @@ from offshore_decision_tools.vessel import (
     EnvironmentalLoadCoefficients,
     ExternalIdentifier,
     MeanWaveDriftCoefficients,
+    Rao,
+    RaoDataset,
+    RaoNotFound,
     RevisionNotFound,
     Vessel,
     VesselNotFound,
@@ -28,7 +31,7 @@ from offshore_decision_tools.vessel import (
 from sqlalchemy import Connection, ColumnElement, Engine, delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 
-from vessel_hub.coefficients import Coefficients, CoefficientStore
+from vessel_hub.coefficients import Arrays, Coefficients, CoefficientStore
 from vessel_hub.errors import Conflict, DatasetNotFound, InvalidRequest
 from vessel_hub.tables import (
     coefficient_dataset,
@@ -38,6 +41,9 @@ from vessel_hub.tables import (
 )
 
 ENVIRONMENTAL_TYPES = (CoefficientType.wind, CoefficientType.current)
+# The `coefficient_dataset.coefficient_type` of an RAO dataset. One table for both
+# kinds keeps a dataset ID unique across coefficient and RAO datasets.
+RAO = "rao"
 
 
 def _load_vessels(
@@ -84,6 +90,38 @@ def _require_vessel(connection: Connection, vessel_id: UUID, lock: bool = False)
         statement = statement.with_for_update()
     if connection.execute(statement).first() is None:
         raise VesselNotFound(vessel_id)
+
+
+def _dataset_type(connection: Connection, dataset_id: UUID) -> str | None:
+    return connection.execute(
+        select(coefficient_dataset.c.coefficient_type).where(
+            coefficient_dataset.c.dataset_id == dataset_id
+        )
+    ).scalar_one_or_none()
+
+
+def _rao_dataset(connection: Connection, dataset_id: UUID) -> RaoDataset:
+    """The RAO dataset with the ID, as the latest revision that refers to it gives it.
+
+    Raises
+    ------
+    DatasetNotFound: No published revision refers to the RAO dataset ID.
+    """
+    reference = {"loading_conditions": [{"rao": {"dataset_id": str(dataset_id)}}]}
+    document = connection.execute(
+        select(vessel_revision.c.document)
+        .where(vessel_revision.c.document.contains(reference))
+        .order_by(vessel_revision.c.published_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if document is None:
+        raise DatasetNotFound(dataset_id)
+    rao = next(
+        condition["rao"]
+        for condition in document["loading_conditions"]
+        if (condition.get("rao") or {}).get("dataset_id") == str(dataset_id)
+    )
+    return RaoDataset.model_validate(rao)
 
 
 class PostgresVesselReader(VesselReader):
@@ -149,12 +187,8 @@ class PostgresVesselReader(VesselReader):
         DatasetNotFound: No published revision refers to the dataset ID.
         """
         with self._engine.connect() as connection:
-            coefficient_type = connection.execute(
-                select(coefficient_dataset.c.coefficient_type).where(
-                    coefficient_dataset.c.dataset_id == dataset_id
-                )
-            ).scalar_one_or_none()
-        if coefficient_type is None:
+            coefficient_type = _dataset_type(connection, dataset_id)
+        if coefficient_type in (None, RAO):
             raise DatasetNotFound(dataset_id)
         return CoefficientDataset(
             dataset_id=dataset_id, coefficient_type=coefficient_type
@@ -167,7 +201,12 @@ class PostgresVesselReader(VesselReader):
             raise ValueError(
                 f"Dataset coefficient type {dataset.coefficient_type} is not wind or current."
             )
-        return self._coefficients_of(dataset, EnvironmentalLoadCoefficients)
+        return self._arrays_of(
+            dataset.dataset_id,
+            dataset.coefficient_type,
+            EnvironmentalLoadCoefficients,
+            CoefficientsNotFound,
+        )
 
     def get_mean_wave_drift_coefficients(
         self, dataset: CoefficientDataset
@@ -176,16 +215,40 @@ class PostgresVesselReader(VesselReader):
             raise ValueError(
                 f"Dataset coefficient type {dataset.coefficient_type} is not mean wave drift."
             )
-        return self._coefficients_of(dataset, MeanWaveDriftCoefficients)
+        return self._arrays_of(
+            dataset.dataset_id,
+            dataset.coefficient_type,
+            MeanWaveDriftCoefficients,
+            CoefficientsNotFound,
+        )
 
-    def _coefficients_of[T: Coefficients](
-        self, dataset: CoefficientDataset, model: type[T]
+    def get_rao_dataset(self, dataset_id: UUID) -> RaoDataset:
+        """Get the RAO dataset with the ID. The read API uses it to check the arrays.
+
+        Raises
+        ------
+        DatasetNotFound: No published revision refers to the RAO dataset ID.
+        """
+        with self._engine.connect() as connection:
+            return _rao_dataset(connection, dataset_id)
+
+    def get_rao(self, dataset: RaoDataset) -> Rao:
+        rao = self._arrays_of(dataset.dataset_id, RAO, Rao, RaoNotFound)
+        dataset.check_rao(rao)
+        return rao
+
+    def _arrays_of[T: Arrays](
+        self,
+        dataset_id: UUID,
+        dataset_type: str,
+        model: type[T],
+        not_found: type[KeyError],
     ) -> T:
         with self._engine.connect() as connection:
             row = (
                 connection.execute(
                     select(coefficient_dataset).where(
-                        coefficient_dataset.c.dataset_id == dataset.dataset_id
+                        coefficient_dataset.c.dataset_id == dataset_id
                     )
                 )
                 .mappings()
@@ -193,14 +256,14 @@ class PostgresVesselReader(VesselReader):
             )
         if (
             row is None
-            or row["coefficient_type"] != dataset.coefficient_type
+            or row["coefficient_type"] != dataset_type
             or row["blob_path"] is None
         ):
-            raise CoefficientsNotFound(dataset.dataset_id)
+            raise not_found(dataset_id)
         try:
             return self._store.read(row["blob_path"], model)
         except ObjectNotFoundError as error:
-            raise CoefficientsNotFound(dataset.dataset_id) from error
+            raise not_found(dataset_id) from error
 
 
 class PostgresVesselRepository:
@@ -291,8 +354,8 @@ class PostgresVesselRepository:
         ------
         VesselNotFound: No vessel has the vessel ID.
         pydantic.ValidationError: The content breaks a `VesselRevision` rule.
-        Conflict: A coefficient dataset ID belongs to another vessel, or has
-            another coefficient type in an earlier revision.
+        Conflict: A coefficient or RAO dataset ID belongs to another vessel, or
+            has another type in an earlier revision.
         """
         with self._engine.begin() as connection:
             _require_vessel(connection, vessel_id, lock=True)
@@ -319,17 +382,26 @@ class PostgresVesselRepository:
             )
             for condition in revision.loading_conditions:
                 for dataset in condition.coefficient_datasets:
-                    self._register_dataset(connection, vessel_id, dataset)
+                    self._register_dataset(
+                        connection,
+                        vessel_id,
+                        dataset.dataset_id,
+                        dataset.coefficient_type.value,
+                    )
+                if condition.rao is not None:
+                    self._register_dataset(
+                        connection, vessel_id, condition.rao.dataset_id, RAO
+                    )
         return revision
 
     @staticmethod
     def _register_dataset(
-        connection: Connection, vessel_id: UUID, dataset: CoefficientDataset
+        connection: Connection, vessel_id: UUID, dataset_id: UUID, dataset_type: str
     ) -> None:
         known = (
             connection.execute(
                 select(coefficient_dataset).where(
-                    coefficient_dataset.c.dataset_id == dataset.dataset_id
+                    coefficient_dataset.c.dataset_id == dataset_id
                 )
             )
             .mappings()
@@ -338,18 +410,15 @@ class PostgresVesselRepository:
         if known is None:
             connection.execute(
                 insert(coefficient_dataset).values(
-                    dataset_id=dataset.dataset_id,
+                    dataset_id=dataset_id,
                     vessel_id=vessel_id,
-                    coefficient_type=dataset.coefficient_type.value,
+                    coefficient_type=dataset_type,
                 )
             )
-        elif (
-            known["vessel_id"] != vessel_id
-            or known["coefficient_type"] != dataset.coefficient_type
-        ):
+        elif known["vessel_id"] != vessel_id or known["coefficient_type"] != dataset_type:
             raise Conflict(
-                f"Coefficient dataset {dataset.dataset_id} already belongs to another "
-                "vessel or has another coefficient type."
+                f"Dataset {dataset_id} already belongs to another vessel or has "
+                "another type."
             )
 
     def store_coefficients(
@@ -359,17 +428,13 @@ class PostgresVesselRepository:
 
         Raises
         ------
-        DatasetNotFound: No published revision refers to the dataset ID.
+        DatasetNotFound: No published revision refers to the coefficient dataset ID.
         pydantic.ValidationError: The arrays break a coefficient model rule.
         InvalidRequest: The coefficient type of the arrays differs from the dataset.
         """
         with self._engine.connect() as connection:
-            coefficient_type = connection.execute(
-                select(coefficient_dataset.c.coefficient_type).where(
-                    coefficient_dataset.c.dataset_id == dataset_id
-                )
-            ).scalar_one_or_none()
-        if coefficient_type is None:
+            coefficient_type = _dataset_type(connection, dataset_id)
+        if coefficient_type in (None, RAO):
             raise DatasetNotFound(dataset_id)
 
         coefficients: Coefficients
@@ -383,11 +448,36 @@ class PostgresVesselRepository:
         else:
             coefficients = MeanWaveDriftCoefficients.model_validate(content)
 
-        path = self._store.write(dataset_id, coefficients)
+        self._write_arrays(dataset_id, coefficients)
+        return coefficients
+
+    def store_rao(self, dataset_id: UUID, content: Mapping[str, Any]) -> Rao:
+        """Validate and store the RAO arrays of an RAO dataset. Replaces earlier arrays.
+
+        The arrays must agree with the RAO dataset of the latest revision that
+        refers to it (`RaoDataset.check_rao`).
+
+        Raises
+        ------
+        DatasetNotFound: No published revision refers to the RAO dataset ID.
+        pydantic.ValidationError: The arrays break an `Rao` rule.
+        InvalidRequest: The arrays do not agree with the RAO dataset.
+        """
+        with self._engine.connect() as connection:
+            dataset = _rao_dataset(connection, dataset_id)
+        rao = Rao.model_validate(content)
+        try:
+            dataset.check_rao(rao)
+        except ValueError as error:
+            raise InvalidRequest(str(error)) from error
+        self._write_arrays(dataset_id, rao)
+        return rao
+
+    def _write_arrays(self, dataset_id: UUID, arrays: Arrays) -> None:
+        path = self._store.write(dataset_id, arrays)
         with self._engine.begin() as connection:
             connection.execute(
                 coefficient_dataset.update()
                 .where(coefficient_dataset.c.dataset_id == dataset_id)
                 .values(blob_path=path)
             )
-        return coefficients

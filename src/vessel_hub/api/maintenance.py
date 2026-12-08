@@ -55,3 +55,10 @@ def store_coefficients(dataset_id: UUID):
     body = _json_object(set())
     services().repository.store_coefficients(dataset_id, body)
     return "", 204
+
+
+@blueprint.put("/raos/<uuid:dataset_id>")
+def store_rao(dataset_id: UUID):
+    body = _json_object(set())
+    services().repository.store_rao(dataset_id, body)
+    return "", 204

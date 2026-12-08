@@ -74,7 +74,8 @@ vessel_revision = Table(
     Column("document", JSONB, nullable=False),
 )
 
-# A coefficient dataset belongs to one vessel. Several revisions of that vessel
+# A coefficient or RAO dataset belongs to one vessel. `coefficient_type` is "rao"
+# for an RAO dataset. A coefficient dataset belongs to one vessel. Several revisions of that vessel
 # may refer to it, when the arrays did not change between the revisions.
 coefficient_dataset = Table(
     "coefficient_dataset",

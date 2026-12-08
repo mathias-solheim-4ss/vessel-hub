@@ -1,0 +1,74 @@
+[
+  {
+    "_id": "66680588d0760cdf883de5fd",
+    "gps": {
+      "channels": {
+        "gps_sentence": "e5fbac46-7e10-4a9f-9b40-f4f566f8586a"
+      },
+      "parser": "nmea",
+      "sampling_freq": 1
+    },
+    "gw_motion": {
+      "channels": {
+        "Ax": "cd824e4e-09a4-402c-8d99-534351bc9b28",
+        "Ay": "9d8bfccc-5238-4c57-ac48-afcef4656090",
+        "Az": "2b259162-bc5b-49c5-a2bc-f2ebbdcbeaa6",
+        "Gx": "c92f54ed-be55-40f5-98a2-0fec3be65836",
+        "Gy": "701337c3-f5b2-4f61-bf15-74e4ae647637",
+        "Gz": "5897e36c-6d1e-4e08-852c-e6d245be63a1"
+      },
+      "coordinates": [
+        107.28,
+        0.2,
+        26.47
+      ],
+      "rotation_rel_vessel": [
+        0,
+        0,
+        90
+      ],
+      "sampling_freq": 5.12
+    },
+    "gyrocompass": {
+      "channels": {
+        "gyro_sentence": "043c6c18-3169-405d-b6ef-bcdfb187e55d"
+      },
+      "parser": "auto",
+      "sampling_freq": 5
+    },
+    "length": 145,
+    "miros": {
+      "channels": {
+        "Current_dir": "5642b1e4-7b76-4a82-b130-4d59a1ec07f2",
+        "Current_speed": "046d0b44-fae2-4899-8972-77e984d091da",
+        "DIRM": "db02a445-1b69-4545-9fc9-583a4f3eaf59",
+        "Hs": "d5f21eeb-70fc-4d59-b749-e2dee01ffb0f",
+        "Tp": "f52f90dc-1bef-4058-ab6f-fb33a8834f8a",
+        "Wind_dir": "d986a6ca-aae7-49bb-863d-ff0f3d731dfd",
+        "Wind_speed": "020a7357-f5f6-4e6b-a015-6f40371cdc11"
+      },
+      "current_convention": {
+        "clockwise": true,
+        "coming_from": null,
+        "going_to": true
+      },
+      "knots": false,
+      "wave_convention": {
+        "clockwise": true,
+        "coming_from": true,
+        "going_to": null
+      },
+      "wind_convention": {
+        "clockwise": true,
+        "coming_from": true,
+        "going_to": null
+      }
+    },
+    "modified": "2025-12-05T08:10:55.697051+00:00",
+    "modifiedBy": "helene.pisani@4subsea.com",
+    "org": "Subsea7",
+    "vessel_id": "5ebc9801-6042-496f-8479-af39afc86641",
+    "vessel_name": "Seven Vega",
+    "width": 33
+  }
+]

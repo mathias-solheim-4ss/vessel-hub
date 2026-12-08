@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from flask import Flask, current_app, jsonify
 from offshore_decision_tools.vessel import (
     CoefficientsNotFound,
+    RaoNotFound,
     RevisionNotFound,
     VesselNotFound,
 )
@@ -72,6 +73,7 @@ def create_app(settings: Settings | None = None) -> Flask:
     @app.errorhandler(VesselNotFound)
     @app.errorhandler(RevisionNotFound)
     @app.errorhandler(CoefficientsNotFound)
+    @app.errorhandler(RaoNotFound)
     @app.errorhandler(DatasetNotFound)
     def not_found(error: KeyError):
         return jsonify(error=_message(error)), 404

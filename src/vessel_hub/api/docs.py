@@ -13,6 +13,7 @@ from offshore_decision_tools.vessel import (
     EnvironmentalLoadCoefficients,
     IdentifierScheme,
     MeanWaveDriftCoefficients,
+    Rao,
     Vessel,
     VesselRevision,
 )
@@ -45,6 +46,7 @@ def _schemas() -> dict[str, Any]:
             (VesselRevision, "validation"),
             (EnvironmentalLoadCoefficients, "validation"),
             (MeanWaveDriftCoefficients, "validation"),
+            (Rao, "validation"),
         ],
         ref_template=REF,
     )
@@ -92,6 +94,7 @@ def _uuid_param(name: str, description: str) -> dict[str, Any]:
 
 VESSEL_ID = _uuid_param("vessel_id", "The service-generated vessel ID.")
 DATASET_ID = _uuid_param("dataset_id", "A coefficient dataset ID from a published revision.")
+RAO_DATASET_ID = _uuid_param("dataset_id", "An RAO dataset ID from a published revision.")
 NOT_FOUND = _error("Unknown vessel, revision, or dataset.")
 INVALID = _error("The body breaks a model rule, or sets a field that the service sets.")
 CONFLICT = _error("An external identifier or dataset ID belongs to another vessel.")
@@ -172,6 +175,23 @@ def _paths() -> dict[str, Any]:
                 },
             }
         },
+        "/maintenance/raos/{dataset_id}": {
+            "put": {
+                "tags": ["maintenance"],
+                "summary": "Upload the arrays of an RAO dataset",
+                "description": "The arrays must agree with the `RaoDataset` of the latest revision that refers to the ID: the angle range follows `degrees` and `symmetry`.",
+                "parameters": [RAO_DATASET_ID],
+                "requestBody": {
+                    "required": True,
+                    "content": {"application/json": {"schema": _ref("Rao")}},
+                },
+                "responses": {
+                    "204": {"description": "Stored"},
+                    "404": NOT_FOUND,
+                    "422": INVALID,
+                },
+            }
+        },
         "/api/v1/vessels": {
             "get": {
                 "tags": ["read"],
@@ -233,6 +253,15 @@ def _paths() -> dict[str, Any]:
                 "summary": "Get the arrays of a coefficient dataset",
                 "parameters": [DATASET_ID],
                 "responses": {"200": _json(_ref("Coefficients")), "404": NOT_FOUND},
+            }
+        },
+        "/api/v1/raos/{dataset_id}": {
+            "get": {
+                "tags": ["read"],
+                "summary": "Get the arrays of an RAO dataset",
+                "description": "The arrays keep the convention of the source program. The `RaoDataset` in the revision states it.",
+                "parameters": [RAO_DATASET_ID],
+                "responses": {"200": _json(_ref("Rao")), "404": NOT_FOUND},
             }
         },
     }

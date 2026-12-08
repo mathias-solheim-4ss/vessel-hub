@@ -24,6 +24,10 @@ sys.path.insert(0, str(ODT_ROOT / "packages" / "vessel" / "test"))
 
 import cosl_prospector  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import seed_seven_vega  # noqa: E402
+
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+psycopg://vessel_hub:vessel_hub@localhost:5432/vessel_hub_test",
@@ -108,3 +112,21 @@ def coefficient_bodies() -> dict:
         dataset_id: coefficients.model_dump(mode="json")
         for dataset_id, coefficients in cosl_prospector.prospector_coefficients().items()
     }
+
+
+
+@pytest.fixture(scope="session")
+def seven_vega_raos() -> dict:
+    "The Seven Vega RAO datasets (LC2, LC3) and their arrays, from `vessels/Seven Vega`."
+    return seed_seven_vega.load_raos()
+
+
+@pytest.fixture
+def seven_vega_vessel_body() -> dict:
+    return seed_seven_vega.vessel_body()
+
+
+@pytest.fixture
+def seven_vega_revision_body(seven_vega_raos) -> dict:
+    "One loading condition per RAO, the instrumentation, no DP data."
+    return seed_seven_vega.revision_body(seven_vega_raos)

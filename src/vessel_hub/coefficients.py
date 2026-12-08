@@ -12,13 +12,15 @@ from offshore_decision_tools.object_storage.object_storage import (
 from offshore_decision_tools.vessel import (
     EnvironmentalLoadCoefficients,
     MeanWaveDriftCoefficients,
+    Rao,
 )
 
 Coefficients = EnvironmentalLoadCoefficients | MeanWaveDriftCoefficients
+Arrays = Coefficients | Rao
 
 
 class CoefficientStore:
-    """Coefficient arrays as JSON objects in object storage, one object per dataset.
+    """Coefficient and RAO arrays as JSON objects in object storage, one object per dataset.
 
     The database holds the dataset metadata and the object path.
     """
@@ -33,17 +35,17 @@ class CoefficientStore:
     def path(dataset_id: UUID) -> str:
         return f"coefficients/{dataset_id}.json"
 
-    def write(self, dataset_id: UUID, coefficients: Coefficients) -> str:
+    def write(self, dataset_id: UUID, arrays: Arrays) -> str:
         if self._prepare is not None:
             self._prepare()
             self._prepare = None
         path = self.path(dataset_id)
         self._storage.create_object(
-            path, coefficients.model_dump_json().encode(), overwrite=True
+            path, arrays.model_dump_json().encode(), overwrite=True
         )
         return path
 
-    def read[T: Coefficients](self, path: str, model: type[T]) -> T:
+    def read[T: Arrays](self, path: str, model: type[T]) -> T:
         "Raises `ObjectNotFoundError` when no object is stored at the path."
         return model.model_validate_json(self._storage.read_object(path))
 
